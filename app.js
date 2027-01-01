@@ -4,7 +4,7 @@
   var LS_FEED = "spx_dashboard_feed_url";
   var LS_AUTO = "spx_dashboard_autorefresh";
   var REFRESH_S = 60;
-  var state = { data: null, feed: "", sample: false, tab: "all", pills: {}, q: "", left: REFRESH_S, timer: null };
+  var state = { data: null, feed: "", sample: false, tab: "g:ripster", pills: {}, q: "", left: REFRESH_S, timer: null };
 
   var SAMPLE = {
     schema_version: 1, generated_at_utc: "2026-12-22T22:39:00Z",
@@ -170,6 +170,7 @@
       (lv.length ? '<div class="lv">' + lv.join("") + "</div>" : "") +
       '<div class="meta">' + esc([s.source ? "via " + s.source : "", s.section || ""].filter(Boolean).join(" · ")) + "</div>" +
       (Array.isArray(s.unusual_notes) ? s.unusual_notes.map(function (n) { return '<div class="meta unusual-note">' + esc(n) + "</div>"; }).join("") : "") +
+      (Array.isArray(s.context_tags) && s.context_tags.length ? '<div class="meta ctx-tags"><b>Context (research)</b> ' + s.context_tags.map(esc).join(" · ") + "</div>" : "") +
       edgeHTML(edgeInfo(s, { id: "main" })) + "</div>";
   }
   function coilRow(c) {
@@ -191,7 +192,7 @@
     if (h.status_line) out.push('<span class="meta">' + esc(h.status_line) + "</span>");
     $("counts").innerHTML = out.join("");
     var iso = state.data && state.data.generated_at_utc;
-    $("updated").textContent = "Last updated: " + (iso ? fmtTime(iso, "Asia/Kolkata", "IST") + " · " + fmtTime(iso, "America/New_York", "ET") : "—") + (state.sample ? " · sample" : "");
+    $("updated").textContent = "Last updated: " + (iso ? fmtTime(iso, "Asia/Kolkata", "IST") : "—") + (state.sample ? " · sample" : "");
   }
 
   function renderCockpit() {
@@ -216,6 +217,22 @@
       cards.push('<div class="card"><h3><span>Index Chart &amp; GEX · ' + esc(g.symbol) + "</span>" + chartBtn(g.chart_url, g.symbol + " cockpit") +
         '</h3><div class="txt">' + esc(g.text) + "</div></div>");
     });
+    var cx = c.context;
+    if (cx && cx.symbols) {
+      var ctxLines = function (arr) {
+        return (Array.isArray(arr) ? arr : []).map(function (t) { return '<div class="meta ctx-tags">' + esc(t) + "</div>"; }).join("");
+      };
+      ["SPY", "QQQ", "SPX"].forEach(function (sym) {
+        var o = cx.symbols[sym];
+        if (!o || !Array.isArray(o.lines) || !o.lines.length) return;
+        cards.push('<div class="card ctx-card"><h3><span>Index Context · ' + esc(sym) + '</span><span class="badge">Research</span></h3>' +
+          ctxLines(o.lines) + "</div>");
+      });
+      if (Array.isArray(cx.market_lines) && cx.market_lines.length) {
+        cards.push('<div class="card ctx-card"><h3><span>Market Internals &amp; Sentiment</span><span class="badge">Research</span></h3>' +
+          ctxLines(cx.market_lines) + '<div class="meta">Session ' + esc(cx.session || "") + " · context tags only, not signals</div></div>");
+      }
+    }
     $("cockpitGrid").innerHTML = cards.join("");
   }
 
@@ -235,18 +252,81 @@
     return out;
   }
 
-  function allTabs() {
-    var tabs = TABS.slice();
-    var add = extraSections().filter(function (s) {
-      return s.id !== "digest_other" || (s.items && s.items.length);
-    }).map(function (s) { return ["extra:" + s.id, s.title]; });
-    // Keep the trader sections the user looks for close to the existing tabs.
-    var priority = ["extra:shabs", "extra:luk", "extra:x_scans", "extra:digest_plan"];
-    priority.forEach(function (id) {
-      var i = add.findIndex(function (t) { return t[0] === id; });
-      if (i >= 0) tabs.push(add.splice(i, 1)[0]);
-    });
-    return tabs.concat(add);
+  var TAB_GROUPS = [
+    ["g:ripster", "Ripster Clouds", ["ripster_clouds", "gex"]],
+    ["g:plan", "Today's Plan", ["digest_plan", "digest_market", "digest_x", "events", "digest_risk", "core_main", "core_same", "digest_other"]],
+    ["g:index", "Index 0DTE", ["ctx_index", "intraday", "drive", "reversals", "convexity", "core_movers"]],
+    ["g:flow", "Options Flow", ["george", "swingflow", "unusual", "ctx_lean"]],
+    ["g:swing", "Swing Setups", ["patterns", "patterns_daily", "pattern_shorts", "swing_intraday", "scalps", "digest_top", "digest_changes", "sentiment", "core_coil", "core_swing"]],
+    ["g:traders", "Trader Picks", ["shabs", "luk", "luk_intraday", "luk_scans", "tenet", "watchlists", "traders_x", "x_scans", "ab", "vt"]],
+    ["g:results", "Results", ["edge", "trades"]]
+  ];
+  var CORE = { core_main: ["main", "Main Setups"], core_same: ["same", "Same-Bet Groups"], core_movers: ["movers", "Day 2–10 Movers"],
+               core_coil: ["coil", "Coiling & Breakouts"], core_swing: ["swing", "Swing & LEAPS"] };
+  var foldMemory = {};
+
+  function groupOf(id) {
+    for (var i = 0; i < TAB_GROUPS.length; i++) {
+      if (TAB_GROUPS[i][2].indexOf(String(id)) >= 0) return TAB_GROUPS[i][0];
+    }
+    var k = String(id).toLowerCase();
+    if (/trade.?echo|te_lean|flow|sweep/.test(k)) return "g:flow";
+    if (/context|0dte|index|intraday/.test(k)) return "g:index";
+    if (/swing|pattern|leap/.test(k)) return "g:swing";
+    if (/result|forward|edge|trade.?log/.test(k)) return "g:results";
+    if (/trader|watchlist/.test(k)) return "g:traders";
+    if (/ripster|gex/.test(k)) return "g:ripster";
+    return "g:plan";
+  }
+
+  function resolveTab(id) {
+    id = String(id || "");
+    if (TAB_GROUPS.some(function (g) { return g[0] === id; })) return id;
+    if (id.indexOf("extra:") === 0) return groupOf(id.slice(6));
+    if (CORE["core_" + id]) return groupOf("core_" + id);
+    return "g:ripster";
+  }
+
+  function allTabs() { return TAB_GROUPS.map(function (g) { return [g[0], g[1]]; }); }
+
+  function contextSections(d, symbolsOnly) {
+    var cx = ((d || {}).cockpit || {}).context;
+    var indexItems = [], lean = [];
+    if (cx) {
+      var syms = cx.symbols || {};
+      Object.keys(syms).forEach(function (sym) {
+        var arr = syms[sym] && Array.isArray(syms[sym].lines) ? syms[sym].lines : [];
+        arr.forEach(function (t) {
+          indexItems.push({ group: sym, text: String(t) });
+          if (/call\/put.*lean.*Trade Echo|Trade Echo.*lean/i.test(String(t))) lean.push({ group: sym, text: String(t) });
+        });
+      });
+      (Array.isArray(cx.market_lines) ? cx.market_lines : []).forEach(function (t) {
+        indexItems.push({ group: "Market internals & sentiment", text: String(t) });
+      });
+      if (!lean.length) {
+        indexItems.forEach(function (x) {
+          if (/call\/put volume lean/i.test(x.text)) lean.push({ group: x.group + " · Cboe fallback (Trade Echo lean unavailable)", text: x.text });
+        });
+      }
+    }
+    return [
+      { id: "ctx_index", title: "Index Context · Expected Move, Key Levels, Internals & Sentiment", labels: ["Research"], items: indexItems },
+      { id: "ctx_lean", title: "Trade Echo Call vs Put Lean", labels: ["Research"], items: lean }
+    ];
+  }
+
+  function foldOpen(id, defaultOpen) {
+    var v = Object.prototype.hasOwnProperty.call(foldMemory, id) ? foldMemory[id] : lsGet("spx_dashboard_fold_" + id);
+    return v === "open" ? true : v === "closed" ? false : defaultOpen;
+  }
+
+  function toggleFold(el) {
+    if (!el || el.getAttribute("data-searching") === "1") return;
+    var id = el.getAttribute("data-fold");
+    var v = el.open ? "closed" : "open";
+    foldMemory[id] = v;
+    lsSet("spx_dashboard_fold_" + id, v);
   }
 
   function extraPass(sec, it) {
@@ -264,14 +344,14 @@
   }
 
   function extraRow(it, sec) {
-    var labels = (it.labels || []).map(function (l) { return '<span class="badge research">' + esc(l) + "</span>"; }).join("");
+    var labels = (it.labels || []).map(function (l) { return '<span class="badge ' + (it.ripster_edge && l === "EDGE" ? "rc-edge-badge" : "research") + '">' + esc(l) + "</span>"; }).join("");
     var lv = (Array.isArray(it.levels) ? it.levels : []).map(function (l) {
       return Array.isArray(l) ? "<span><b>" + esc(l[0]) + "</b>" + esc(l[1]) + "</span>" : "";
     }).join("");
     if (!it.ticker && !it.side) {
       return '<div class="line">' + (it.group ? '<div class="meta">' + esc(it.group) + "</div>" : "") + esc(it.text || "") + "</div>";
     }
-    return '<div class="row ' + sideCls(it.side) + '"><div class="head"><span class="tk">' + esc(it.ticker || "") + "</span>" +
+    return '<div class="row ' + sideCls(it.side) + (it.ripster_edge ? " rc-edge" : "") + '"><div class="head"><span class="tk">' + esc(it.ticker || "") + "</span>" +
       (it.side ? '<span class="side ' + sideCls(it.side) + '">' + esc(it.side) + "</span>" : "") +
       (it.grade ? gradeBadge(it.grade) : "") +
       (it.stage ? '<span class="badge">' + esc(it.stage) + "</span>" : "") + alignBadge(it.alignment) + labels +
@@ -288,14 +368,23 @@
   function forwardTestsHTML() {
     var ft = state.data && state.data.forward_tests;
     if (!ft || !Array.isArray(ft.rows) || !ft.rows.length) return "";
-    function pf(v) { return v === "inf" ? "∞" : typeof v === "number" && isFinite(v) ? v.toFixed(2) : "—"; }
+    function valid(v) { return typeof v === "number" && isFinite(v); }
+    function pf(v) { return v === "inf" ? "∞" : valid(v) ? v.toFixed(2) : "—"; }
+    function rr(v) { return valid(v) ? (v > 0 ? "+" : "") + v.toFixed(2) + "R" : "—"; }
+    function pc(v) { return valid(v) ? v.toFixed(1).replace(/[.]0$/, "") + "%" : "—"; }
+    function pair(a, b, f) { return f(a) + " / " + f(b); }
     var h = '<section class="forward-tests"><h3>Forward tests <span class="badge research">Research only</span></h3>' +
       '<div class="meta">From ' + esc(ft.start || "") + ' · n scored cards · Eligible only at n ≥ 100 and PF &gt; 1.2 in both IS and OOS. No automatic promotion.</div>' +
-      '<div class="forward-scroll"><table><thead><tr><th>Test</th><th>n</th><th>PF</th><th>IS / OOS</th><th>Status</th></tr></thead><tbody>';
+      '<div class="meta">≥2R / ≥3R: share of trades with that scored R. Peak: share whose best favorable move reached that level.</div>' +
+      '<div class="forward-scroll"><table><thead><tr><th>Test</th><th>n</th><th>PF</th><th>IS / OOS</th><th>Win %</th>' +
+      '<th>Avg R</th><th>Median R</th><th>≥2R / ≥3R</th><th>Peak ≥2R / ≥3R</th><th>Status</th></tr></thead><tbody>';
     ft.rows.forEach(function (r) {
       if (!Array.isArray(r)) return;
-      h += "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1] == null ? 0 : r[1]) + "</td><td>" + esc(pf(r[2])) +
-        "</td><td>" + esc(pf(r[3]) + " / " + pf(r[4])) + "</td><td>" + esc(r[5] || "INCONCLUSIVE") + "</td></tr>";
+      var status = r[5] || "INCONCLUSIVE";
+      if (status === "ELIGIBLE") status += " · avg " + rr(r[7]);
+      var cells = [esc(r[0]), esc(r[1] == null ? 0 : r[1]), pf(r[2]), pair(r[3], r[4], pf), pc(r[6]),
+                   rr(r[7]), rr(r[8]), pair(r[9], r[10], pc), pair(r[11], r[12], pc), status];
+      h += "<tr>" + cells.map(function (c, i) { return "<td>" + (i === 0 ? c : esc(c)) + "</td>"; }).join("") + "</tr>";
     });
     h += "</tbody></table></div>";
     if (ft.pt_stages && typeof ft.pt_stages === "object") {
@@ -319,16 +408,46 @@
     if (sec.total && (sec.items || []).length < sec.total) h += " · showing top " + (sec.items || []).length + " of " + esc(sec.total);
     h += "</div>";
     var summary = Array.isArray(sec.summary) ? sec.summary : [];
+    var ripsterPanel = "";
+    if (sec.id === "ripster_clouds" && globalThis.DashboardRipster && (sec.ripster || !state.sample)) {
+      ripsterPanel = globalThis.DashboardRipster.render(sec, state.data);
+      if (state.q) {
+        var panel = sec.ripster || (state.data || {}).gex_nodes || {};
+        if (!(hay(panel) + " " + String(sec.title || "") + " " + plain(ripsterPanel)).toLowerCase().includes(state.q)) ripsterPanel = "";
+      }
+      if (sec.ripster) summary = Array.isArray(sec.base_summary) ? sec.base_summary : [];
+    }
+    if (sec.id === "edge" && state.q && state.data && state.data.forward_tests &&
+        String(sec.title || "").toLowerCase().indexOf(state.q) < 0) {
+      var ftq = filterForward(state.data.forward_tests);
+      h += ftq.rows.length ? forwardWith(ftq) : "";
+    }
     if (state.q) summary = summary.filter(function (x) {
       return (String(x) + " " + String(sec.title || "")).toLowerCase().indexOf(state.q) >= 0;
     });
+    if (ripsterPanel) {
+      var notice = sec.ripster && sec.base_summary ? sec.base_summary[0] : (sec.summary || [])[0];
+      if (notice && String(notice).indexOf("RESEARCH ONLY") === 0) {
+        h += lines([notice]);
+        summary = summary.filter(function (x) { return x !== notice; });
+      }
+      h += ripsterPanel;
+    }
     if (summary.length) h += lines(summary);
-    if (sec.id === "edge") h += forwardTestsHTML();
+    if (sec.id === "edge" && (!state.q || String(sec.title || "").toLowerCase().indexOf(state.q) >= 0)) h += forwardTestsHTML();
     var chunks = "", cards = "";
     function flush() { if (cards) { chunks += '<div class="grid" style="margin-bottom:6px">' + cards + "</div>"; cards = ""; } }
     its.forEach(function (it) {
       if (!it.ticker && !it.side) { flush(); chunks += extraRow(it); }
-      else cards += extraRow(it, sec);
+      else {
+        var flow = sec.id === "ripster_clouds" && globalThis.DashboardRipster ? globalThis.DashboardRipster.flowNote(it, state.data) : "";
+        if (flow) {
+          var copy = {};
+          Object.keys(it).forEach(function (k) { copy[k] = it[k]; });
+          copy.group = (it.group ? it.group + " · " : "") + flow;
+          cards += extraRow(copy, sec);
+        } else cards += extraRow(it, sec);
+      }
     });
     flush();
     h += chunks;
@@ -340,13 +459,13 @@
   }
 
   function renderFilters() {
-    $("tabs").innerHTML = allTabs().map(function (t) { return '<button class="tab' + (state.tab === t[0] ? " active" : "") + '" data-tab="' + esc(t[0]) + '">' + esc(t[1]) + "</button>"; }).join("");
+    $("tabs").innerHTML = allTabs().map(function (t) { return '<button class="tab' + (resolveTab(state.tab) === t[0] ? " active" : "") + '" data-tab="' + esc(t[0]) + '">' + esc(t[1]) + "</button>"; }).join("");
     $("pills").innerHTML = PILLS.map(function (p) { return '<button class="pill' + (state.pills[p[0]] ? " active" : "") + '" data-pill="' + p[0] + '">' + p[1] + "</button>"; }).join("");
   }
 
-  function renderResults() {
+  function coreResults(tab) {
     var d = state.data || {};
-    var tab = state.tab, html = "", total = 0;
+    var html = "", total = 0;
     if (tab === "all" || tab === "main") {
       var st = (d.setups || []).filter(setupPass);
       var order = { "A+": 0, "A": 1, "B": 2, "C": 3, "WATCH": 4 };
@@ -387,33 +506,119 @@
       total += sb.length;
       html += group("Same-Bet Groups", sb.length, sb.length ? lines(sb) : '<div class="empty">No same-bet groups in this update.</div>');
     }
-    extraSections().forEach(function (sec) {
-      if (tab !== "all" && tab !== "extra:" + sec.id) return;
-      var its = (Array.isArray(sec.items) ? sec.items : []).filter(function (it) { return it && extraPass(sec, it); });
-      var summaryMatch = !!(state.q && (sec.summary || []).some(function (x) { return String(x).toLowerCase().indexOf(state.q) >= 0; }));
-      var anyPills = Object.keys(state.pills).some(function (k) { return state.pills[k]; });
-      if (anyPills) summaryMatch = false;
-      total += its.length + (summaryMatch && !its.length ? 1 : 0);
-      if (tab === "all") {
-        if (sec.pending || (!its.length && !summaryMatch)) return;
-        var inner = extraContent(sec, its);
-        if (!state.q && !anyPills) {
-          var labels = (sec.labels || []).map(function (l) { return ' <span class="badge research">' + esc(l) + "</span>"; }).join("");
-          html += '<details class="group extra-fold"><summary><h3>' + esc(sec.title) + ' <span class="n">(' + its.length + ")</span>" + labels +
-            "</h3></summary>" + inner + "</details>";
+    return { html: html, total: total };
+  }
+
+  function plain(html) { return String(html || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'"); }
+
+  function filterForward(ft) {
+    var out = {};
+    Object.keys(ft).forEach(function (k) { out[k] = ft[k]; });
+    out.rows = (Array.isArray(ft.rows) ? ft.rows : []).filter(function (r) {
+      return ("forward tests " + hay(r)).toLowerCase().indexOf(state.q) >= 0;
+    });
+    return out;
+  }
+
+  function forwardWith(ft) {
+    var original = state.data.forward_tests;
+    state.data.forward_tests = ft;
+    try { return forwardTestsHTML(); } finally { state.data.forward_tests = original; }
+  }
+
+  function sectionFold(id, title, count, inner, labels, defaultOpen) {
+    var open = state.q ? true : foldOpen(id, defaultOpen);
+    var tags = (labels || []).map(function (l) { return ' <span class="badge research">' + esc(l) + "</span>"; }).join("");
+    return '<details class="group dash-fold" data-fold="' + esc(id) + '"' + (state.q ? ' data-searching="1"' : "") +
+      (open ? " open" : "") + '><summary><h3>' + esc(title) + ' <span class="count-badge" title="Items">' + count + "</span>" + tags +
+      '</h3></summary><div class="dash-fold-body">' + inner + "</div></details>";
+  }
+
+  function renderResults() {
+    var d = state.data || {};
+    var current = resolveTab(state.tab);
+    var html = "", total = 0;
+    var anyPills = Object.keys(state.pills).some(function (k) { return state.pills[k]; });
+    var extras = extraSections().slice();
+    if ((d.cockpit && d.cockpit.context) || extras.length) {
+      extras = extras.concat(contextSections(d));
+    }
+    if (!extras.some(function (x) { return x.id === "ripster_clouds"; })) {
+      extras.push({ id: "ripster_clouds", title: "Ripster Clouds", labels: ["Research"], items: [], pending: true });
+    }
+    if (!extras.some(function (x) { return x.id === "edge"; }) && d.forward_tests && Array.isArray(d.forward_tests.rows)) {
+      extras.push({ id: "edge", title: "Edge Leaderboard", labels: ["Research"], items: [] });
+    }
+    var known = {};
+    TAB_GROUPS.forEach(function (g) { g[2].forEach(function (id) { known[id] = true; }); });
+
+    TAB_GROUPS.forEach(function (g) {
+      if (!state.q && g[0] !== current) return;
+      var ids = g[2].slice();
+      extras.forEach(function (sec) {
+        if (!Object.prototype.hasOwnProperty.call(known, sec.id) && groupOf(sec.id) === g[0] && ids.indexOf(sec.id) < 0) ids.push(sec.id);
+      });
+      var part = "";
+      ids.forEach(function (id) {
+        if (CORE[id]) {
+          var q = state.q, titleMatch = !!(q && CORE[id][1].toLowerCase().indexOf(q) >= 0);
+          var c;
+          try {
+            if (titleMatch) state.q = "";
+            c = coreResults(CORE[id][0]);
+            // Swing & LEAPS also contains its own New / Dropped rows, which are not included in its original count.
+            if (q && id === "core_swing" && c.html.indexOf("<h3>New / Dropped ") >= 0 && !c.total) c.extraMatch = true;
+            if (q && id === "core_swing") {
+              var nd = d.new_dropped || {};
+              c.total += (nd.new || []).concat(nd.dropped || []).filter(function (t) { return textPass(t, textSide(t)); }).length;
+            }
+          } finally { state.q = q; }
+          if (q && !c.total && !c.extraMatch) return;
+          total += c.total;
+          part += sectionFold(id, CORE[id][1], c.total, c.html.replace(/<div class="group"><h3>[\s\S]*?<\/h3>/, function (m) {
+            return '<div class="group">';
+          }), [], false);
           return;
         }
-      }
-      html += group(sec.title, its.length, extraContent(sec, its));
-      var links = (state.data && state.data.extra_telegraph) || [];
-      if (tab !== "all" && Array.isArray(links)) {
-        links = links.filter(function (u) { return typeof u === "string" && /^https:\/\/telegra\.ph\//.test(u); });
-        if (links.length) html += '<div class="meta">Telegraph: ' + links.map(function (u, i) {
-          return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">SPX Scanner Extras' + (links.length > 1 ? " " + (i + 1) : "") + "</a>";
-        }).join(" · ") + "</div>";
-      }
+        extras.filter(function (sec) { return sec.id === id; }).forEach(function (sec) {
+          if (id === "digest_other" && !(sec.items && sec.items.length)) return;
+          var its = (Array.isArray(sec.items) ? sec.items : []).filter(function (it) { return it && extraPass(sec, it); });
+          var summaryMatch = !!(state.q && (sec.summary || []).some(function (x) { return String(x).toLowerCase().indexOf(state.q) >= 0; }));
+          if (state.q && sec.id === "ripster_clouds" && sec.ripster &&
+              hay(sec.ripster).indexOf(state.q) >= 0) summaryMatch = true;
+          if (state.q && sec.id === "edge" && d.forward_tests && filterForward(d.forward_tests).rows.length) summaryMatch = true;
+          if (anyPills) summaryMatch = false;
+          if (state.q && !its.length && !summaryMatch) return;
+          total += its.length + (summaryMatch && !its.length ? 1 : 0);
+          var count = its.length;
+          if (id === "edge" && d.forward_tests && Array.isArray(d.forward_tests.rows)) {
+            var ft = state.q && String(sec.title || "").toLowerCase().indexOf(state.q) < 0 ? filterForward(d.forward_tests) : d.forward_tests;
+            if (!anyPills) count += (ft.rows || []).length;
+          }
+          var defaultOpen = id === g[2][0] || id === "ctx_index";
+          part += sectionFold(id, sec.title || id, count, extraContent(sec, its), sec.labels, defaultOpen);
+        });
+      });
+      if (state.q && part) html += '<h2 class="search-group">' + esc(g[1]) + "</h2>" + part;
+      else html += part;
     });
-    if (!total && state.q) html = '<div class="empty">Nothing matches “' + esc(state.q) + "”.</div>" + html;
+
+    if (state.q) {
+      html = '<div class="meta search-status">Search results across all tabs for “' + esc(state.q) + '”</div>' +
+        (total || html ? html : '<div class="empty">Nothing matches “' + esc(state.q) + "”.</div>");
+    }
+    var links = d.extra_telegraph || [];
+    if (Array.isArray(links)) {
+      var safe = [];
+      links.forEach(function (u, i) {
+        if (typeof u === "string" && /^https:\/\/telegra\.ph\//.test(u)) {
+          var name = Array.isArray(d.extra_telegraph_titles) && d.extra_telegraph_titles[i] ? d.extra_telegraph_titles[i] :
+            "SPX Scanner Extras" + (links.length > 1 ? " " + (i + 1) : "");
+          safe.push('<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + "</a>");
+        }
+      });
+      if (safe.length) html += '<div class="meta telegraph-links">Telegraph: ' + safe.join(" · ") + "</div>";
+    }
     $("results").innerHTML = html;
   }
 
@@ -489,13 +694,22 @@
     $("clearSearch").addEventListener("click", function () { $("search").value = ""; state.q = ""; renderResults(); $("search").focus(); });
     $("refresh").addEventListener("click", function () { load(); });
     $("settings").addEventListener("click", openSettings);
-    $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) { state.tab = b.getAttribute("data-tab"); renderFilters(); renderResults(); } });
+    $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) {
+      state.tab = resolveTab(b.getAttribute("data-tab"));
+      if (state.q) { state.q = ""; $("search").value = ""; }
+      renderFilters(); renderResults();
+    } });
     $("pills").addEventListener("click", function (e) {
       var b = e.target.closest("[data-pill]"); if (!b) return;
       var k = b.getAttribute("data-pill"); state.pills[k] = !state.pills[k];
       if (k === "calls" && state.pills.calls) state.pills.puts = false;
       if (k === "puts" && state.pills.puts) state.pills.calls = false;
       renderFilters(); renderResults();
+    });
+    $("results").addEventListener("click", function (e) {
+      var t = e.target;
+      var sum = t && t.closest ? t.closest("summary") : null;
+      if (sum && sum.parentNode && sum.parentNode.getAttribute && sum.parentNode.getAttribute("data-fold")) toggleFold(sum.parentNode);
     });
     document.addEventListener("click", function (e) {
       var c = e.target.closest("[data-chart]");
