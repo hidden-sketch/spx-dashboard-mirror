@@ -82,6 +82,62 @@
     return '<span class="meta">H ' + esc(sg(r.high)) + " / L " + esc(sg(r.low)) + "</span>";
   }
 
+  function watchHTML(w) {
+    var h = '<h4>Ripster Premarket Watchlist <span class="badge research">Research · INCONCLUSIVE · paper only</span></h4>';
+    if (!w || !w.available) {
+      h += '<div class="rc-box meta">' + esc((w && w.note) || "Ripster premarket watchlist and Day 2/3 lists appear after the 08:30 ET (7:00 PM IST) premarket run.") + "</div>";
+    } else {
+      h += '<div class="meta">Session ' + esc(w.session || "") + " · built " + esc(w.built_ist || "") +
+        (w.daily_through ? " · daily bars through " + esc(w.daily_through) : "") + "</div>";
+      var wl = w.watchlist || [];
+      if (!wl.length) h += '<div class="rc-box meta">No watchlist names today.</div>';
+      else {
+        h += '<div class="rc-grid">' + wl.map(function (x) {
+          return '<div class="rc-box"><div class="rc-title"><b>' + esc(x.ticker) + "</b><span>" + esc(x.source || "") + "</span>" +
+            (x.day ? '<span class="rc-state inside">Day ' + esc(x.day) + "</span>" : "") + "</div>" +
+            (x.plan ? '<div class="rc-kv"><span>Plan</span><span>' + esc(x.plan) + "</span></div>" : "") +
+            (x.note && x.note !== x.plan ? '<div class="meta">' + esc(x.note) + "</div>" : "") +
+            (x.clouds ? '<div class="meta">' + esc(x.clouds) + "</div>" : "") +
+            (valid(x.premarket_gap_pct) ? '<div class="meta">Premarket gap ' + esc(sg(x.premarket_gap_pct)) + "%</div>" : "") + "</div>";
+        }).join("") + "</div>";
+      }
+      h += '<h4>Day 2 / Day 3 continuation <span class="badge research">Research · INCONCLUSIVE · paper only</span></h4>';
+      var d2 = w.day2 || [];
+      if (!d2.length) h += '<div class="rc-box meta">No Day-1 runners (|move| ≥ 4%, RVol ≥ 1.5, close near the high/low, wide range) from the last two sessions.</div>';
+      else {
+        if (w.day2_total > d2.length) h += '<div class="meta">Showing ' + d2.length + " of " + esc(w.day2_total) + " candidates.</div>";
+        h += '<div class="rc-grid">' + d2.map(function (r) {
+          var c = r.continuation || {}, o = r.opposite || {}, t = r.tenet;
+          return '<div class="rc-box"><div class="rc-title"><b>' + esc(r.ticker) + "</b><span>Day " + esc(r.day) + " · Day 1 " +
+            esc(r.day1_side) + " " + esc(sg(r.day1_chg_pct)) + "% · RVol " + esc(n(r.day1_rvol)) + "</span></div>" +
+            '<div class="rc-kv"><span>' + esc(String(c.side || "").toUpperCase()) + " trigger</span><b>" + esc(n(c.trigger)) + "</b></div>" +
+            '<div class="rc-kv"><span>Stop (Day-1 mid)</span><b>' + esc(n(c.stop)) + "</b></div>" +
+            '<div class="meta">' + esc(c.text || "") + "</div>" +
+            '<div class="meta">' + esc(o.text || "") + "</div>" +
+            '<div class="rc-kv"><span>Prior H / L / C</span><span>' + esc(n(r.prior_high)) + " / " + esc(n(r.prior_low)) + " / " + esc(n(r.prior_close)) + "</span></div>" +
+            '<div class="meta">' + esc(r.clouds || "") + " · psych " + esc(n(r.psych)) + "</div>" +
+            (t ? '<div class="meta">Tenet Rip list: long over ' + esc(n(t.resistance)) + " · short under " + esc(n(t.support)) +
+              (t.note ? " · " + esc(t.note) : "") + "</div>" : "") +
+            (valid(r.premarket_gap_pct) ? '<div class="meta">Premarket gap ' + esc(sg(r.premarket_gap_pct)) + "%</div>" : "") +
+            "</div>";
+        }).join("") + "</div>";
+      }
+    }
+    var fw = (w && w.forward) || {};
+    var rows = fw.rows || [];
+    if (rows.length && fw.logged) {
+      h += '<div class="meta">Forward test (daily-bar proxy): ' + rows.map(function (x) {
+        return esc(String(x.setup).replace(/_/g, " ")) + " n=" + esc(x.n) + " PF " + esc(n(x.pf)) + " avg R " + esc(n(x.avg_r)) +
+          " · ≥2R " + esc(n(x.p2r)) + "% · ≥3R " + esc(n(x.p3r)) + "% · " + esc(x.verdict);
+      }).join(" | ") + "</div>";
+    }
+    if (w && w.backtest) h += '<div class="meta">' + esc(w.backtest) + "</div>";
+    if (w && (w.rules || []).length) {
+      h += '<details class="rc-more"><summary>Rip Day 2/3 rules</summary>' + w.rules.map(function (x) { return '<div class="meta">' + esc(x) + "</div>"; }).join("") + "</details>";
+    }
+    return h;
+  }
+
   function render(sec, d) {
     var p = sec && sec.ripster ? sec.ripster : fallback(d || {});
     var h = '<div class="rc-panel"><h4>Index clouds &amp; golden rule</h4><div class="rc-grid">';
@@ -102,6 +158,8 @@
       h += '<div class="meta">' + (m.asof ? "Closed 10m bar · " + esc(time(m.asof)) : "Waiting for saved MTF cloud data.") + "</div></div>";
     });
     h += '</div><div class="meta">Golden rule: above 10m 34/50 → longs only; below → shorts only; inside → wait.</div>';
+
+    h += watchHTML(p.watch);
 
     h += '<h4>GEX walls</h4><div class="rc-grid">';
     SYMS.forEach(function (s) {

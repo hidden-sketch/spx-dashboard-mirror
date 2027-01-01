@@ -171,6 +171,7 @@
       '<div class="meta">' + esc([s.source ? "via " + s.source : "", s.section || ""].filter(Boolean).join(" · ")) + "</div>" +
       (Array.isArray(s.unusual_notes) ? s.unusual_notes.map(function (n) { return '<div class="meta unusual-note">' + esc(n) + "</div>"; }).join("") : "") +
       (Array.isArray(s.context_tags) && s.context_tags.length ? '<div class="meta ctx-tags"><b>Context (research)</b> ' + s.context_tags.map(esc).join(" · ") + "</div>" : "") +
+      liveCardHTML(s) +
       edgeHTML(edgeInfo(s, { id: "main" })) + "</div>";
   }
   function coilRow(c) {
@@ -222,7 +223,7 @@
       var ctxLines = function (arr) {
         return (Array.isArray(arr) ? arr : []).map(function (t) { return '<div class="meta ctx-tags">' + esc(t) + "</div>"; }).join("");
       };
-      ["SPY", "QQQ", "SPX"].forEach(function (sym) {
+      ["SPY", "QQQ", "SPX", "NDX"].forEach(function (sym) {
         var o = cx.symbols[sym];
         if (!o || !Array.isArray(o.lines) || !o.lines.length) return;
         cards.push('<div class="card ctx-card"><h3><span>Index Context · ' + esc(sym) + '</span><span class="badge">Research</span></h3>' +
@@ -343,6 +344,16 @@
     return (hay(visible) + " " + String(sec.title || "") + " " + (sec.labels || []).join(" ")).toLowerCase().indexOf(state.q) >= 0;
   }
 
+  function ndxCardContext(it, sec) {
+    if (!it || (sec && sec.id === "trades")) return "";
+    var t = String(it.ticker || "").toUpperCase().trim();
+    if (["NDX", "^NDX", "NDXP", "NQ", "NQ=F"].indexOf(t) < 0) return "";
+    var cx = state.data && state.data.cockpit && state.data.cockpit.context;
+    var o = cx && cx.symbols && cx.symbols.NDX;
+    if (!o || !Array.isArray(o.lines) || !o.lines.length) return "";
+    return '<div class="meta ctx-tags"><b>Context (research)</b> ' + o.lines.map(esc).join(" · ") + "</div>";
+  }
+
   function extraRow(it, sec) {
     var labels = (it.labels || []).map(function (l) { return '<span class="badge ' + (it.ripster_edge && l === "EDGE" ? "rc-edge-badge" : "research") + '">' + esc(l) + "</span>"; }).join("");
     var lv = (Array.isArray(it.levels) ? it.levels : []).map(function (l) {
@@ -360,6 +371,8 @@
       (lv ? '<div class="lv">' + lv + "</div>" : "") +
       (it.text ? '<div class="txt extra-text">' + esc(it.text) + "</div>" : "") +
       (it.detail ? '<div class="meta">' + esc(it.detail) + "</div>" : "") +
+      ndxCardContext(it, sec) +
+      liveCardHTML(it) +
       (it.group ? '<div class="meta">' + esc(it.group) + "</div>" : "") +
       (sec && sec.id !== "trades" && (it.side || (Array.isArray(it.levels) && it.levels.length) || it.contract || sec.id !== "digest_market") ?
         edgeHTML(edgeInfo(it, sec)) : "") + "</div>";
@@ -619,7 +632,9 @@
       });
       if (safe.length) html += '<div class="meta telegraph-links">Telegraph: ' + safe.join(" · ") + "</div>";
     }
+    if (current === "g:index" || state.q) html = '<div id="liveIndexTab" class="live-strip" hidden></div>' + html;
     $("results").innerHTML = html;
+    renderLiveStrip();
   }
 
   // Feed-stale banner: same rule as the Cloudflare watcher's stale-feed alarm.
@@ -659,6 +674,177 @@
     if (el.classList.toggle) el.classList.toggle("hidden", !show);
     else if (show) el.classList.remove("hidden");
     else el.classList.add("hidden");
+  }
+
+
+  // ---------------------------------------------------------------- live index strip (Cloudflare /live/index)
+  var LIVE_BASE = "https://spx-flow-scanner.pcheppu0203.workers.dev";
+  var live = { data: null, ok: false, timer: null };
+  function liveNum(v, d) { return typeof v === "number" && isFinite(v) ? v.toFixed(d == null ? 2 : d) : "—"; }
+  function liveSigned(v) { return typeof v === "number" && isFinite(v) ? (v > 0 ? "+" : "") + v.toFixed(2) : "—"; }
+
+  function liveCardHTML(s) {
+    if (!live.ok || !live.data || !live.data.cards || !Array.isArray(live.data.cards.cards) || !s) return "";
+    var tk = String(s.ticker || "").toUpperCase().trim(), side = String(s.side || "").toUpperCase();
+    var entry = parseFloat(String(s.entry == null ? "" : s.entry).replace(/[$,]/g, ""));
+    var hit = null;
+    live.data.cards.cards.forEach(function (c) {
+      if (!hit && c.ticker === tk && c.side === side && isFinite(entry) && Math.abs(c.entry - entry) < 0.0051) hit = c;
+    });
+    if (!hit || !hit.status || hit.status === "no price") return "";
+    var cls = hit.status === "triggered" ? "st-triggered" : hit.status === "target hit" ? "st-target" : hit.status === "stopped" ? "st-stopped" : hit.status === "near trigger" ? "st-near" : "";
+    return '<div class="meta live-status">Live: <b class="' + cls + '">' + esc(hit.status) + "</b> · price " + liveNum(hit.price) +
+      (hit.r_so_far != null ? " · " + liveSigned(hit.r_so_far) + "R so far" : "") + "</div>";
+  }
+
+
+  // ---------------------------------------------------------------- clock reminders (client-side only)
+  var MACRO = { fomc: ["2027-01-27","2027-03-17","2027-04-28","2027-06-09","2027-07-28","2027-09-15","2027-10-27","2027-11-17"],
+    cpi: ["2027-01-13","2027-02-11","2027-03-10","2027-04-13","2027-05-12","2027-06-10","2027-07-14","2027-08-11","2027-09-14","2027-10-14","2027-11-10","2027-12-10"],
+    ppi: ["2027-01-14","2027-02-12","2027-03-12","2027-04-14","2027-05-13","2027-06-11","2027-07-15","2027-08-10","2027-09-10","2027-10-15","2027-11-12","2027-12-15"] };
+  function etInfo(ms) {
+    var p = {};
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" })
+      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    return { day: p.year + "-" + p.month + "-" + p.day, minutes: Number(p.hour) * 60 + Number(p.minute), weekday: p.weekday };
+  }
+  function istHM(ms) { return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms)); }
+  function isTradingDay(day, weekday) { return ["Mon","Tue","Wed","Thu","Fri"].indexOf(weekday) >= 0 && !STALE_HOLIDAYS[day]; }
+  // UTC ms for an ET wall-clock minute on a given ET date (DST-safe).
+  function etWallToMs(day, minutes) {
+    var guess = Date.parse(day + "T00:00:00Z") + minutes * 60000;
+    for (var i = 0; i < 3; i++) {
+      var e = etInfo(guess);
+      var dayDiff = (Date.parse(day + "T00:00:00Z") - Date.parse(e.day + "T00:00:00Z")) / 60000;
+      var diff = dayDiff + minutes - e.minutes;
+      if (!diff) break;
+      guess += diff * 60000;
+    }
+    return guess;
+  }
+  function nextOpen(now) {
+    for (var i = 0; i < 8; i++) {
+      var e = etInfo(now + i * 86400000);
+      if (!isTradingDay(e.day, e.weekday)) continue;
+      var t = etWallToMs(e.day, 9 * 60 + 30);
+      if (t > now) return t;
+    }
+    return null;
+  }
+  function fmtDur(ms) {
+    var m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d) return d + "d " + (h % 24) + "h " + (m % 60) + "m";
+    return h + "h " + (m % 60) + "m";
+  }
+  function nextMacro(day) {
+    var feedEv = state.data && Array.isArray(state.data.macro_events) ? state.data.macro_events : null;
+    var list = [];
+    if (feedEv) feedEv.forEach(function (e) { if (e && e.date) list.push({ date: e.date, name: e.name || "event", time_et: e.time_et || "" }); });
+    else {
+      MACRO.fomc.forEach(function (d) { list.push({ date: d, name: "FOMC decision", time_et: "14:00" }); });
+      MACRO.cpi.forEach(function (d) { list.push({ date: d, name: "CPI", time_et: "08:30" }); });
+      MACRO.ppi.forEach(function (d) { list.push({ date: d, name: "PPI", time_et: "08:30" }); });
+    }
+    list = list.filter(function (e) { return e.date >= day; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return list[0] || null;
+  }
+  function renderClock() {
+    var el = $("clockBanner");
+    if (!el) return;
+    var now = Date.now(), e = etInfo(now);
+    var parts = [], warn = false;
+    var trading = isTradingDay(e.day, e.weekday);
+    var early = !!STALE_EARLY[e.day];
+    var flatMin = early ? 12 * 60 + 30 : 15 * 60 + 30;
+    var closeMin = early ? 13 * 60 : 16 * 60;
+    if (trading && e.minutes >= 9 * 60 + 30 && e.minutes < closeMin) {
+      var flatMs = etWallToMs(e.day, flatMin);
+      var hh = String(Math.floor(flatMin / 60)).padStart(2, "0") + ":" + String(flatMin % 60).padStart(2, "0");
+      if (e.minutes >= flatMin) { parts.push("0DTE flat time passed (" + hh + " ET, " + istHM(flatMs) + " IST)"); warn = true; }
+      else if (e.minutes >= flatMin - 30) { parts.push("⚠ Flat 0DTE by " + istHM(flatMs) + " IST (" + hh + " ET" + (early ? ", early close" : "") + ") · in " + fmtDur(flatMs - now)); warn = true; }
+      else parts.push("Market open · 0DTE flat by " + istHM(flatMs) + " IST (" + hh + " ET)");
+    } else {
+      var op = nextOpen(now);
+      if (op) parts.push("US open in " + fmtDur(op - now) + " · " + istHM(op) + " IST (9:30 ET)");
+    }
+    var ev = nextMacro(e.day);
+    if (ev) parts.push("Next macro event: " + ev.name + " " + ev.date + (ev.time_et ? " " + ev.time_et + " ET" : ""));
+    el.textContent = parts.join(" · ");
+    el.className = "clock-banner" + (warn ? " warn" : "");
+    if (parts.length) el.removeAttribute("hidden"); else el.setAttribute("hidden", "");
+  }
+
+  function liveStripHTML() {
+    var d = live.data;
+    if (!live.ok || !d || !d.symbols) return "";
+    var cells = [];
+    ["SPX", "NDX", "SPY", "QQQ"].forEach(function (sym) {
+      var x = d.symbols[sym];
+      if (!x || x.error) return;
+      var cls = x.change > 0 ? "up" : x.change < 0 ? "down" : "";
+      var h = '<div class="live-sym"><b class="tk">' + sym + '</b> ' + liveNum(x.price) +
+        ' <span class="' + cls + '">' + liveSigned(x.change) + " (" + liveSigned(x.change_pct) + "%)</span>" +
+        (x.price_source === "premarket" ? ' <span class="muted">premarket</span>' : "") + "</div>";
+      h += '<div>VWAP ' + (x.vwap == null ? "N/A" : liveNum(x.vwap)) + (x.vwap != null && x.vwap_dist != null ? ' <span class="muted">(' + liveSigned(x.vwap_dist) + ")</span>" : "") +
+        ' · H ' + liveNum(x.day_high) + " · L " + liveNum(x.day_low) + "</div>";
+      if (x.nearest) h += '<div>Nearest level: ' + esc(x.nearest.name) + " " + liveNum(x.nearest.level) + ' <span class="muted">(' + liveSigned(x.nearest.dist) + ", " + liveSigned(x.nearest.dist_pct) + "%)</span></div>";
+      else h += '<div class="muted">Key levels: waiting for the GitHub feed anchors</div>';
+      if (x.expected_move) h += "<div>Expected move " + liveNum(x.expected_move.lower) + "–" + liveNum(x.expected_move.upper) + " · " + esc(x.expected_move.position || "") + "</div>";
+      var c = x.cloud_10m;
+      if (c) h += '<div>10m clouds: 5/12 <span class="' + esc(c.c512) + '">' + esc(c.c512) + '</span> · 34/50 <span class="' + esc(c.c3450) + '">' + esc(c.c3450) + "</span> · " + esc(c.golden_rule) + "</div>";
+      cells.push(h);
+    });
+    if (!cells.length) return "";
+    var when = d.updated_ist || "";
+    var extra = "";
+    var m = d.mood;
+    if (m && !m.error) {
+      extra += '<div class="mood-grid">';
+      [["VIX", m.vix], ["VIX9D", m.vix9d], ["VIX3M", m.vix3m]].forEach(function (v) {
+        if (v[1] && v[1].price != null) extra += '<div class="mood-cell"><b>' + v[0] + "</b><br>" + liveNum(v[1].price) + ' <span class="' + (v[1].change_pct > 0 ? "up" : "down") + '">' + liveSigned(v[1].change_pct) + "%</span></div>";
+      });
+      (m.sectors || []).forEach(function (x) {
+        var c = x.change_pct;
+        var bg = c == null ? "" : ' style="background:' + (c >= 0 ? "rgba(34,197,94," : "rgba(239,68,68,") + Math.min(0.75, 0.15 + Math.abs(c) / 3).toFixed(2) + ')"';
+        extra += '<div class="mood-cell"' + bg + "><b>" + esc(x.symbol) + "</b><br>" + liveSigned(c) + "%</div>";
+      });
+      extra += '</div><div class="muted">Mood: ' + esc(m.mood || "") + (m.term ? " · VIX term " + esc(m.term) : "") + " · " + esc(m.ad_proxy || "") + " · research</div>";
+    }
+    var rp = d.ripster;
+    if (rp && Array.isArray(rp.rows) && rp.rows.length) {
+      extra += '<div class="rip-live"><b>Live Ripster 10m clouds</b> <span class="muted">research · ' + esc(rp.summary ? (rp.summary.above_3450 + " above / " + rp.summary.below_3450 + " below / " + rp.summary.inside_3450 + " inside 34/50") : "") + "</span><br>";
+      rp.rows.forEach(function (x) {
+        if (x.error) return;
+        extra += '<span class="chip"><b>' + esc(x.symbol) + '</b> <span class="' + esc(x.c3450) + '">' + (x.c3450 === "bull" ? "above 34/50" : x.c3450 === "bear" ? "below 34/50" : "inside 34/50") + "</span>" +
+          (x.curl_5_12 ? " · fresh 5/12 curl " + esc(x.curl_5_12.side) : "") + "</span>";
+      });
+      extra += "</div>";
+    }
+    return extra + '<div class="live-head">Live · updated ' + esc(when) + " (Cloudflare, ~1–2 min delayed Yahoo)" +
+      (d.mode === "premarket" ? " · premarket, every 15 min" : "") +
+      (d.symbols.SPY && d.symbols.SPY.session && d.today_et && d.symbols.SPY.session !== d.today_et ? " · session " + esc(d.symbols.SPY.session) : "") +
+      '</div><div class="live-grid">' + cells.join("") + "</div>";
+  }
+  function renderLiveStrip() {
+    var html = liveStripHTML();
+    var top = $("liveCockpit");
+    if (top) { top.innerHTML = html; if (html) top.removeAttribute("hidden"); else top.setAttribute("hidden", ""); }
+    var tab = $("liveIndexTab");
+    if (tab) { tab.innerHTML = html; if (html) tab.removeAttribute("hidden"); else tab.setAttribute("hidden", ""); }
+  }
+  function loadLive() {
+    if (typeof fetch !== "function") return;
+    var base = /\.workers\.dev$/.test(location.hostname || "") ? "" : LIVE_BASE;
+    fetch(base + "/live/index?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (!j || !j.symbols || !Object.keys(j.symbols).length) throw new Error("empty");
+      live.data = j; live.ok = true; renderLiveStrip();
+    }).catch(function () {
+      // Silent fallback: hide the strip and keep the GitHub feed values.
+      live.ok = false; renderLiveStrip();
+    });
   }
 
   function render() {
@@ -736,6 +922,10 @@
     $("feedClear").addEventListener("click", function () { $("settingsDlg").returnValue = "clear"; });
     state.timer = setInterval(tick, 1000);
     load();
+    loadLive();
+    live.timer = setInterval(loadLive, 60000);
+    renderClock();
+    setInterval(renderClock, 30000);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

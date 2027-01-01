@@ -196,3 +196,22 @@ main{padding:0 14px 30px}
  .help-dlg{width:96vw;max-height:92vh;max-height:92dvh;margin:auto}
  .help-body{padding:8px 10px 12px}
 }
+
+/* Live index strip (Cloudflare, ~5-minute refresh) */
+.live-strip{margin:8px 0 10px;border:1px solid #1f3b57;border-radius:10px;background:#0d1722;padding:8px 10px}
+.live-strip .live-head{font-size:12px;color:#7dd3fc;margin-bottom:6px;font-weight:600}
+.live-strip .live-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.live-strip .live-sym{border:1px solid #1b2a3a;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.45}
+.live-strip .live-sym b.tk{font-size:13px}
+.live-strip .up{color:#4ade80}.live-strip .down{color:#f87171}
+.live-strip .muted{color:#94a3b8}
+.live-strip .bull{color:#4ade80}.live-strip .bear{color:#f87171}.live-strip .inside{color:#fcd34d}
+
+.clock-banner{margin:8px 14px 0;padding:7px 12px;border-radius:10px;border:1px solid #1f3b57;background:#0d1722;color:#cbd5e1;font-size:13px}
+.clock-banner.warn{border-color:#b45309;background:#2a1a06;color:#fcd34d;font-weight:600}
+.live-status{margin-top:4px;font-size:12px}
+.live-status .st-triggered{color:#7dd3fc}.live-status .st-target{color:#4ade80}.live-status .st-stopped{color:#f87171}.live-status .st-near{color:#fcd34d}
+.mood-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:4px;margin-top:6px}
+.mood-cell{border-radius:6px;padding:4px 6px;font-size:11px;text-align:center;background:#1b2a3a}
+.rip-live{margin-top:6px;font-size:12px}
+.rip-live span.chip{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:6px;background:#1b2a3a}

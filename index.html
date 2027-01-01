@@ -35,11 +35,13 @@
 
   <div id="banner" class="banner hidden"></div>
   <div id="staleBanner" class="banner stale hidden" role="alert"></div>
+  <div id="clockBanner" class="clock-banner" hidden></div>
   <div id="counts" class="counts"></div>
 
   <main>
     <section id="cockpit" class="section pinned">
       <h2>Index Cockpit <span class="muted">15m signal · GEX next move</span></h2>
+      <div id="liveCockpit" class="live-strip" hidden></div>
       <div class="cockpit-grid" id="cockpitGrid"></div>
     </section>
 
@@ -80,6 +82,7 @@
         <p><b>Always on top:</b> the daily quote, search, and the pinned <b>Index Cockpit</b>: SPY/QQQ 15-minute pullback signals, VIX, index calls/puts, GEX and market context.</p>
         <details><summary>Ripster Clouds</summary><ul>
           <li><b>Ripster Clouds:</b> research-only 10-minute cloud setups with RVol, cloud breadth, SPY/QQQ/SPX multi-timeframe clouds and GEX walls (call wall, put wall, gamma flip, top gamma strikes).</li>
+          <li><b>Ripster Premarket Watchlist &amp; Day 2/3 continuation:</b> built in the 08:30 ET (7:00 PM IST) premarket run from saved daily bars, the Tenet Rip Day2/Day3 list and saved premarket gappers. Day-2/3 names show the continuation trigger (Day-1 high for longs, Day-1 low for shorts) and a stop at the Day-1 midpoint. Research and paper only: the daily-bar backtest lost, so treat these as a watch list, not signals.</li>
           <li><b>Dealer GEX Nodes:</b> existing dealer-gamma anchors and shifts. Treat GEX walls as levels, not trade signals.</li>
         </ul></details>
         <details><summary>Today's Plan</summary><ul>
@@ -93,7 +96,7 @@
           <li><b>Other Digest Notes:</b> remaining notes, shown only when present.</li>
         </ul></details>
         <details><summary>Index 0DTE</summary><ul>
-          <li><b>Index Context:</b> SPY/QQQ/SPX expected move, key levels, internals, sentiment and call/put lean.</li>
+          <li><b>Index Context:</b> SPX/NDX/SPY/QQQ expected move, key levels, internals, sentiment and call/put lean.</li>
           <li><b>Intraday Stocks:</b> intraday stock setups.</li>
           <li><b>Intraday Drive:</b> directional moves that continue driving through the session.</li>
           <li><b>Reversals:</b> setups where price turns after a move.</li>
@@ -193,6 +196,11 @@
           <li><b>Last updated</b> under the title shows when the scanner feed was generated, in IST. Individual sections may have their own earlier "As of" time.</li>
           <li><b>Red Feed stale banner:</b> during trading hours the feed is more than 45 minutes old or is from a previous day. Don't rely on those prices as current; check GitHub Actions.</li>
           <li>Underlying market data may itself be delayed, even when the feed is fresh.</li>
+          <li><b>Live setup status:</b> each setup card can show a live line from Cloudflare: waiting, near trigger (within 0.3% of entry), triggered, stopped or target hit, the current price and R so far (from 5-minute closes). If the live data is unavailable, cards stay as the GitHub feed shows them.</li>
+          <li><b>Live market mood:</b> VIX, VIX9D and VIX3M, plus a heatmap of the 11 SPDR sector ETFs that doubles as a live advance/decline proxy (research only).</li>
+          <li><b>Live Ripster clouds:</b> for the intraday-stocks universe, whether price is above or below the 10-minute 34/50 cloud, plus a fresh 5/12 curl flag. Status only, research only.</li>
+          <li><b>Clock reminders:</b> a countdown to the US open (9:30 ET; 8:00 PM IST in winter, 7:00 PM IST in summer), and a warning from 30 minutes before the 0DTE flat time (15:30 ET; 2:00 AM IST in winter) to be flat on 0DTE. Early-close days move both earlier. The next FOMC / CPI / PPI date comes from the feed when available. These run in your browser and cost nothing.</li>
+          <li><b>Live index strip:</b> a compact SPX / NDX / SPY / QQQ strip at the top of the Index Cockpit and of the Index 0DTE tab. Cloudflare recalculates it every 5 minutes during market hours (every 15 minutes in premarket, 04:00–09:30 ET), and the page checks it every 60 seconds. It shows last price and change, session VWAP, day high/low, distance to the key levels (PDH/PDL/PDC/PMH/PML/ONH/ONL) and expected-move bands from the GitHub feed, expected-move position (inside / near edge / broke = trend-day flag), the 10-minute 5/12 and 34/50 cloud status and the Ripster golden rule (above the 10m 34/50 cloud = longs only, below = shorts only). "Live · updated HH:MM IST (Cloudflare, ~1–2 min delayed Yahoo)" shows its time. If it is unavailable, the strip is hidden and the GitHub feed values stay as they are. Context only, not signals.</li>
         </ul>
       </details>
     </div>
@@ -207,16 +215,6 @@
     <img id="lbImg" alt="Annotated setup chart">
   </div>
 
-    <script>
-    // Backup mirror: load the same public dashboard feed by default.
-    (function () {
-      try {
-        var q = new URLSearchParams(location.search).get("feed");
-        var saved = null; try { saved = localStorage.getItem("spx_dashboard_feed_url"); } catch (e) {}
-        if (!q && !saved) localStorage.setItem("spx_dashboard_feed_url", "https://gist.githubusercontent.com/hidden-sketch/39e76d33310dd73edcd2ac0cb95d3bf5/raw/dashboard.json");
-      } catch (e) {}
-    })();
-  </script>
   <script src="edge.js"></script>
   <script src="trader90.js"></script>
   <script src="ripster.js"></script>
