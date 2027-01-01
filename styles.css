@@ -217,3 +217,21 @@ main{padding:0 14px 30px}
 .rip-live span.chip{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:6px;background:#1b2a3a}
 .live-strip .te-live{margin-top:4px;padding-top:4px;border-top:1px solid #1b2a3a}
 .live-strip .te-algo{margin:8px 0 0;font-weight:400}
+
+.te-ctx-panel{padding:12px}
+.te-ctx-title{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;font-size:14px}
+.te-ctx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:8px}
+.te-ctx-box{border:1px solid #1b2a3a;border-radius:8px;padding:8px;font-size:12px;line-height:1.45;min-width:0}
+.te-ctx-box h4{margin:0 0 6px;font-size:13px;color:#7dd3fc}
+.te-ctx-gex{margin:8px 0;font-size:12px}
+.te-ctx-scroll{overflow-x:auto;margin:4px 0}
+.te-ctx-scroll table{width:100%;border-collapse:collapse;font-size:12px}
+.te-ctx-scroll th,.te-ctx-scroll td{text-align:left;padding:3px 5px;border-bottom:1px solid #1b2a3a}
+.te-ctx-wide{grid-column:1/-1}
+.te-ctx-news{margin:0;padding-left:18px}
+.te-ctx-news li{padding:3px 4px}
+.te-ctx-news li.te-ctx-new{background:rgba(250,204,21,.14);border-left:3px solid #facc15}
+.te-ctx-badge,.te-ctx-warn{color:#fcd34d}
+.te-ctx-compact{margin-top:8px;font-size:12px;line-height:1.5}
+.te-ctx-gex+[class],.te-ctx-panel .muted{color:#94a3b8}
+@media(max-width:600px){.te-ctx-grid{grid-template-columns:1fr}}

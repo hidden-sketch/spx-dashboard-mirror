@@ -161,7 +161,7 @@
 
     h += watchHTML(p.watch);
 
-    h += '<h4>GEX walls</h4><div class="rc-grid">';
+    h += '<h4>GEX walls</h4><div data-te-gex></div><div class="rc-grid">';
     SYMS.forEach(function (s) {
       var g = (p.gex || {})[s] || {};
       h += '<div class="rc-box"><div class="rc-title"><b>' + s + "</b><span>" + (g.spot != null ? "GEX spot " + esc(n(g.spot)) : "") + "</span></div>";

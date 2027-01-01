@@ -216,7 +216,7 @@
     cards.push('<div class="card"><h3><span>Indices Calls/Puts</span></h3><div class="txt">' + esc(c.indices_calls_puts || "n/a") + "</div></div>");
     (c.index_gex || []).forEach(function (g) {
       cards.push('<div class="card"><h3><span>Index Chart &amp; GEX · ' + esc(g.symbol) + "</span>" + chartBtn(g.chart_url, g.symbol + " cockpit") +
-        '</h3><div class="txt">' + esc(g.text) + "</div></div>");
+        '</h3><div class="txt">' + esc(g.text) + '</div><div data-te-index-gex="' + esc(g.symbol) + '"></div></div>');
     });
     var cx = c.context;
     if (cx && cx.symbols) {
@@ -227,7 +227,7 @@
         var o = cx.symbols[sym];
         if (!o || !Array.isArray(o.lines) || !o.lines.length) return;
         cards.push('<div class="card ctx-card"><h3><span>Index Context · ' + esc(sym) + '</span><span class="badge">Research</span></h3>' +
-          ctxLines(o.lines) + "</div>");
+          ctxLines(o.lines) + '<div data-te-key="' + esc(sym) + '"></div></div>');
       });
       if (Array.isArray(cx.market_lines) && cx.market_lines.length) {
         cards.push('<div class="card ctx-card"><h3><span>Market Internals &amp; Sentiment</span><span class="badge">Research</span></h3>' +
@@ -632,7 +632,7 @@
       });
       if (safe.length) html += '<div class="meta telegraph-links">Telegraph: ' + safe.join(" · ") + "</div>";
     }
-    if (current === "g:index" || state.q) html = '<div id="liveIndexTab" class="live-strip" hidden></div>' + html;
+    if (current === "g:index" || state.q) html = '<div id="liveIndexTab" class="live-strip" hidden></div><div id="liveTEContext" class="live-strip te-ctx-panel" hidden></div>' + html;
     $("results").innerHTML = html;
     renderLiveStrip();
   }
@@ -797,6 +797,7 @@
       if (x.nearest) h += '<div>Nearest level: ' + esc(x.nearest.name) + " " + liveNum(x.nearest.level) + ' <span class="muted">(' + liveSigned(x.nearest.dist) + ", " + liveSigned(x.nearest.dist_pct) + "%)</span></div>";
       else h += '<div class="muted">Key levels: waiting for the GitHub feed anchors</div>';
       if (x.expected_move) h += "<div>Expected move " + liveNum(x.expected_move.lower) + "–" + liveNum(x.expected_move.upper) + " · " + esc(x.expected_move.position || "") + "</div>";
+      if (globalThis.DashboardTEContext) h += globalThis.DashboardTEContext.compact(d, sym);
       var tel = d.tradeecho_lean && d.tradeecho_lean.enabled && d.tradeecho_lean.symbols ? d.tradeecho_lean.symbols[sym] : null;
       if (tel) {
         var tlCls = tel.lean === "bullish" ? "bull" : tel.lean === "bearish" ? "bear" : "inside";
@@ -856,7 +857,8 @@
     return extra + '<div class="live-head">Live · updated ' + esc(when) + " (Cloudflare, ~1–2 min delayed Yahoo)" +
       (d.mode === "premarket" ? " · premarket, every 15 min" : "") +
       (d.symbols.SPY && d.symbols.SPY.session && d.today_et && d.symbols.SPY.session !== d.today_et ? " · session " + esc(d.symbols.SPY.session) : "") +
-      '</div><div class="live-grid">' + cells.join("") + '</div>' + algoHTML;
+      '</div><div class="live-grid">' + cells.join("") + '</div>' + algoHTML +
+      (globalThis.DashboardTEContext ? globalThis.DashboardTEContext.compactFooter(d) : "");
   }
   function renderLiveStrip() {
     var html = liveStripHTML();
@@ -864,6 +866,29 @@
     if (top) { top.innerHTML = html; if (html) top.removeAttribute("hidden"); else top.setAttribute("hidden", ""); }
     var tab = $("liveIndexTab");
     if (tab) { tab.innerHTML = html; if (html) tab.removeAttribute("hidden"); else tab.setAttribute("hidden", ""); }
+    var te = globalThis.DashboardTEContext;
+    var td = live.ok && live.data ? live.data : null;
+    var panel = $("liveTEContext");
+    if (panel) {
+      var ph = te && td ? te.panel(td) : "";
+      if (panel.innerHTML !== ph) panel.innerHTML = ph;
+      if (ph) panel.removeAttribute("hidden"); else panel.setAttribute("hidden", "");
+    }
+    if (typeof document !== "undefined" && document.querySelectorAll) {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-te-gex]"), function (el) {
+        el.innerHTML = te && td ? te.gex(td) : "";
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-te-index-gex]"), function (el) {
+        var sym = String(el.getAttribute("data-te-index-gex") || "").toUpperCase();
+        var lt = te && td ? te.levelText(td, sym) : "";
+        el.innerHTML = lt ? '<div class="meta"><b>Live TE GEX</b> · research / context only: ' + lt + "</div>" : "";
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-te-key]"), function (el) {
+        var sym = el.getAttribute("data-te-key");
+        var lt = te && td ? te.levelText(td, sym) : "";
+        el.innerHTML = lt ? '<div class="meta ctx-tags"><b>TE key levels (research):</b> ' + lt + "</div>" : "";
+      });
+    }
   }
   function loadLive() {
     if (typeof fetch !== "function") return;
