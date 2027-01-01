@@ -858,7 +858,8 @@
       (d.mode === "premarket" ? " · premarket, every 15 min" : "") +
       (d.symbols.SPY && d.symbols.SPY.session && d.today_et && d.symbols.SPY.session !== d.today_et ? " · session " + esc(d.symbols.SPY.session) : "") +
       '</div><div class="live-grid">' + cells.join("") + '</div>' + algoHTML +
-      (globalThis.DashboardTEContext ? globalThis.DashboardTEContext.compactFooter(d) : "");
+      (globalThis.DashboardTEContext ? globalThis.DashboardTEContext.compactFooter(d) : "") +
+      '<div class="meta market-link-row"><a href="' + LIVE_BASE + '/market">Market Update → calls / puts and strikes</a> · research only</div>';
   }
   function renderLiveStrip() {
     var html = liveStripHTML();

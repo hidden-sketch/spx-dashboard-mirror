@@ -235,3 +235,6 @@ main{padding:0 14px 30px}
 .te-ctx-compact{margin-top:8px;font-size:12px;line-height:1.5}
 .te-ctx-gex+[class],.te-ctx-panel .muted{color:#94a3b8}
 @media(max-width:600px){.te-ctx-grid{grid-template-columns:1fr}}
+
+.market-link{display:inline-block;text-decoration:none;color:var(--txt);font-size:13px}
+.market-link-row{margin-top:8px}
