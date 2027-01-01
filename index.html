@@ -26,6 +26,7 @@
       <button id="clearSearch" class="iconbtn" title="Clear search" aria-label="Clear search">✕</button>
     </div>
     <div class="actions">
+      <button type="button" id="helpOpen" class="btn help-open" title="Dashboard guide" aria-label="Dashboard guide" aria-haspopup="dialog" aria-controls="helpDlg">ⓘ</button>
       <button id="refresh" class="btn" title="Refresh now">↻ Refresh</button>
       <span class="countdown" id="countdown" title="Auto-refresh countdown">60s</span>
       <button id="settings" class="btn ghost" title="Feed settings">⚙ Feed Settings</button>
@@ -67,6 +68,136 @@
     </form>
   </dialog>
 
+  <dialog id="helpDlg" class="dlg help-dlg" aria-labelledby="helpTitle">
+    <div class="help-head">
+      <h2 id="helpTitle">Dashboard guide</h2>
+      <button type="button" id="helpClose" class="iconbtn" aria-label="Close dashboard guide">✕</button>
+    </div>
+    <div class="help-body">
+      <p class="meta">All times below are IST during US standard time. Search filters every tab at once; press / to jump to search. The number beside each section is its item count.</p>
+      <details class="help-part" open>
+        <summary>1. Tabs and sections</summary>
+        <p><b>Always on top:</b> the daily quote, search, and the pinned <b>Index Cockpit</b>: SPY/QQQ 15-minute pullback signals, VIX, index calls/puts, GEX and market context.</p>
+        <details><summary>Ripster Clouds</summary><ul>
+          <li><b>Ripster Clouds:</b> research-only 10-minute cloud setups with RVol, cloud breadth, SPY/QQQ/SPX multi-timeframe clouds and GEX walls (call wall, put wall, gamma flip, top gamma strikes).</li>
+          <li><b>Dealer GEX Nodes:</b> existing dealer-gamma anchors and shifts. Treat GEX walls as levels, not trade signals.</li>
+        </ul></details>
+        <details><summary>Today's Plan</summary><ul>
+          <li><b>Game Plan:</b> the plan and focus list for the session.</li>
+          <li><b>Market Regime &amp; Breadth:</b> overall market trend and how many stocks participate.</li>
+          <li><b>X Market View:</b> market commentary collected from X.</li>
+          <li><b>Event Scanners:</b> gaps, earnings reactions, squeezes and other event-driven setups.</li>
+          <li><b>Risk Tags &amp; Warnings:</b> warnings to check before entering.</li>
+          <li><b>Main Setups:</b> the combined actionable setups across all grades.</li>
+          <li><b>Same-Bet Groups:</b> correlated positions that amount to the same trade.</li>
+          <li><b>Other Digest Notes:</b> remaining notes, shown only when present.</li>
+        </ul></details>
+        <details><summary>Index 0DTE</summary><ul>
+          <li><b>Index Context:</b> SPY/QQQ/SPX expected move, key levels, internals, sentiment and call/put lean.</li>
+          <li><b>Intraday Stocks:</b> intraday stock setups.</li>
+          <li><b>Intraday Drive:</b> directional moves that continue driving through the session.</li>
+          <li><b>Reversals:</b> setups where price turns after a move.</li>
+          <li><b>Convexity:</b> options setups seeking outsized moves, including near misses.</li>
+          <li><b>Day 2–10 Movers:</b> multi-day continuations, top gainers and losers, and intraday cards.</li>
+        </ul></details>
+        <details><summary>Options Flow</summary><ul>
+          <li><b>George &amp; Options Flow:</b> George-style flow setups and other saved options flow.</li>
+          <li><b>Swingflow:</b> options flow for multi-day swing trades.</li>
+          <li><b>Unusual:</b> unusual options activity from saved Trade Echo flow.</li>
+          <li><b>Trade Echo Call vs Put Lean:</b> compares index call and put activity; use it only to confirm a setup.</li>
+        </ul></details>
+        <details><summary>Swing Setups</summary><ul>
+          <li><b>Intraday Patterns / Daily Patterns:</b> chart patterns on intraday and daily charts.</li>
+          <li><b>Pattern Shorts:</b> bearish chart-pattern setups.</li>
+          <li><b>Tight Swing Entries:</b> swing entries with a nearby stop.</li>
+          <li><b>S8/S2 Scalps &amp; Pullbacks:</b> S8 and S2 scalp and pullback setups.</li>
+          <li><b>Top Chart Setups:</b> the best chart setups from the digest.</li>
+          <li><b>New / Dropped:</b> names added to or removed from the list.</li>
+          <li><b>Insiders, Officials &amp; Crowding:</b> insider and official trades and crowded positioning.</li>
+          <li><b>Coiling &amp; Breakouts:</b> tightening ranges and their breakout triggers.</li>
+          <li><b>Swing &amp; LEAPS:</b> swing trades and long-dated options, plus their new and dropped names.</li>
+        </ul></details>
+        <details><summary>Trader Picks</summary><ul>
+          <li><b>Shabs Levels:</b> support and resistance levels and smart-money structure for indices.</li>
+          <li><b>Luk Picks / Luk Intraday / Luk Leadership &amp; Breadth:</b> Martin Luk-style swing picks, intraday setups, and leading stocks with breadth.</li>
+          <li><b>Tenet Daily:</b> Tenet's daily watchlist and trigger levels.</li>
+          <li><b>Trader Watchlists:</b> combined watchlists from followed traders.</li>
+          <li><b>Trader Setups (X) / X Scans:</b> setups posted by traders on X and other X scans.</li>
+          <li><b>AB Trades:</b> AB Trades alerts, kept for research and forward testing.</li>
+          <li><b>VT (Varun Takkar):</b> Varun Takkar-style setups from daily charts.</li>
+        </ul></details>
+        <details><summary>Results</summary><ul>
+          <li><b>Edge Leaderboard:</b> historical performance by strategy, plus the Forward tests table for ongoing out-of-sample tracking.</li>
+          <li><b>Trade Log:</b> your recorded trades.</li>
+        </ul></details>
+      </details>
+
+      <details class="help-part">
+        <summary>2. How to read a card</summary>
+        <p><b>n</b> = scored trades. <b>PF</b> (profit factor) = gross profit ÷ gross loss. Halves = in-sample (IS) and out-of-sample (OOS).</p>
+        <ul>
+          <li><b>INCONCLUSIVE:</b> n &lt; 100, missing stats, or results that do not prove an edge.</li>
+          <li><b>CANDIDATE:</b> n ≥ 100 and PF &gt; 1.2 in both halves.</li>
+          <li><b>EDGE:</b> n ≥ 100, PF &gt; 1.5 in both halves, and better than random entries.</li>
+          <li><b>LOSER:</b> losing history; paper only.</li>
+          <li><b>Suggested size:</b> $180 normal, $90 for CONFLICT, $360 only for EDGE. LOSER and Research cards are paper only. CONFLICT reduces an EDGE card to $90 as well.</li>
+          <li><b>Ripster EDGE marker:</b> marks the 5/12 curl short with RVol ≥ 1.5, which showed an edge in backtesting. It remains research-only while forward tests continue.</li>
+        </ul>
+        <p><b>Weinstein stage:</b> 1 = basing, 2 = advancing uptrend, 3 = topping, 4 = declining downtrend. <b>ALIGNED</b> = call in Stage 2 or put in Stage 4. <b>CONFLICT</b> = the trade goes against the stage. Stage ? = unknown.</p>
+        <ul>
+          <li><b>Trigger / Entry:</b> the price at which the setup activates; don't chase far beyond it.</li>
+          <li><b>Stop:</b> the price where the idea is wrong; exit there.</li>
+          <li><b>Target / Exit:</b> where to take profit, or the exit rule printed on the card.</li>
+          <li><b>RVol:</b> volume relative to recent average; 1.5 means 1.5 times normal.</li>
+        </ul>
+        <p><b>Research-only tags</b> are for observation and forward testing. They do not change live setup selection, grades or alerts.</p>
+        <ul>
+          <li><b>Ripster:</b> golden rule: above the 10-minute 34/50 cloud, longs only; below it, shorts only; inside it, wait. Above/below uses completed bars. Cloud breadth covers only the intraday universe.</li>
+          <li><b>VT and Unusual:</b> VT setups from saved daily bars; Unusual activity from saved Trade Echo flow.</li>
+          <li><b>Expected move:</b> the at-the-money straddle's implied range for the nearest expiry, plus a weekly range when available. Options chains are delayed about 15 minutes.</li>
+          <li><b>Key levels:</b> prior-day high/low/close (PDH/PDL/PDC), premarket high/low and overnight high/low.</li>
+          <li><b>Internals proxy:</b> advancing versus declining names in a saved universe; not the actual NYSE TICK or advance/decline data.</li>
+          <li><b>Mood:</b> based on Cboe put/call ratios from the prior session and the VIX term structure (VIX9D, VIX, VIX3M).</li>
+          <li><b>0DTE call/put lean:</b> saved Trade Echo flow when available; otherwise Cboe chain volume, delayed about 15 minutes. Confirmation only.</li>
+        </ul>
+      </details>
+
+      <details class="help-part">
+        <summary>3. How to use it efficiently (IST)</summary>
+        <ul>
+          <li><b>Before 7:00 PM:</b> open Today's Plan; check regime, events, expected move and key levels.</li>
+          <li><b>7:00–8:00 PM:</b> scan premarket movers and note your levels.</li>
+          <li><b>8:00 PM open:</b> use Index 0DTE and the Ripster Clouds golden rule. Confirm with flow lean and internals.</li>
+          <li><b>Entries:</b> take only ALIGNED setups that have an edge label and suggested size; check that the feed is fresh.</li>
+          <li><b>Stop for the day:</b> after 2 losses or −5%.</li>
+          <li><b>By 2:00 AM:</b> close all 0DTE positions (15:30 ET).</li>
+          <li><b>After each trade:</b> log it in Trade Log.</li>
+          <li><b>Saturday:</b> spend 15 minutes reviewing Results and Forward tests.</li>
+        </ul>
+        <p class="meta">These IST times match US winter time. During US daylight saving time, the US session starts and ends one hour earlier in IST.</p>
+      </details>
+
+      <details class="help-part">
+        <summary>4. Alerts and backup</summary>
+        <ul>
+          <li><b>ntfy pushes:</b> setup alerts, maximum 10 per day.</li>
+          <li><b>Stale-feed alarm:</b> if the feed has no update for more than 45 minutes during market hours, 7:15 PM–2:45 AM IST on trading days.</li>
+          <li><b>Backup dashboard:</b> <a href="https://hidden-sketch.github.io/spx-dashboard-mirror/" target="_blank" rel="noopener noreferrer">hidden-sketch.github.io/spx-dashboard-mirror</a>. It reads the same feed.</li>
+        </ul>
+      </details>
+
+      <details class="help-part">
+        <summary>5. Data freshness</summary>
+        <ul>
+          <li>The scanners publish the feed about every 30 minutes. The page can reload that saved feed every 60 seconds; reloading does not create new scanner data.</li>
+          <li><b>Last updated</b> under the title shows when the scanner feed was generated, in IST. Individual sections may have their own earlier "As of" time.</li>
+          <li><b>Red Feed stale banner:</b> during trading hours the feed is more than 45 minutes old or is from a previous day. Don't rely on those prices as current; check GitHub Actions.</li>
+          <li>Underlying market data may itself be delayed, even when the feed is fresh.</li>
+        </ul>
+      </details>
+    </div>
+  </dialog>
+
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Chart preview">
     <div class="lb-bar">
       <span id="lbTitle"></span>
@@ -86,9 +217,10 @@
       } catch (e) {}
     })();
   </script>
-<script src="edge.js"></script>
+  <script src="edge.js"></script>
   <script src="trader90.js"></script>
   <script src="ripster.js"></script>
+  <script src="help.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
