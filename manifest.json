@@ -1,0 +1,14 @@
+{
+  "name": "SPX Flow Scanner Dashboard",
+  "short_name": "SPX Scanner",
+  "description": "Searchable live view of the combined setups scanner: index cockpit, main setups, coiling, movers, swing & LEAPS.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
