@@ -774,6 +774,13 @@
     if (parts.length) el.removeAttribute("hidden"); else el.setAttribute("hidden", "");
   }
 
+  function liveMoney(v) {
+    if (typeof v !== "number" || !isFinite(v)) return "—";
+    if (Math.abs(v) >= 1e6) return "$" + (v / 1e6).toFixed(2) + "M";
+    if (Math.abs(v) >= 1e3) return "$" + (v / 1e3).toFixed(0) + "K";
+    return "$" + v.toFixed(0);
+  }
+
   function liveStripHTML() {
     var d = live.data;
     if (!live.ok || !d || !d.symbols) return "";
@@ -790,9 +797,20 @@
       if (x.nearest) h += '<div>Nearest level: ' + esc(x.nearest.name) + " " + liveNum(x.nearest.level) + ' <span class="muted">(' + liveSigned(x.nearest.dist) + ", " + liveSigned(x.nearest.dist_pct) + "%)</span></div>";
       else h += '<div class="muted">Key levels: waiting for the GitHub feed anchors</div>';
       if (x.expected_move) h += "<div>Expected move " + liveNum(x.expected_move.lower) + "–" + liveNum(x.expected_move.upper) + " · " + esc(x.expected_move.position || "") + "</div>";
+      var tel = d.tradeecho_lean && d.tradeecho_lean.enabled && d.tradeecho_lean.symbols ? d.tradeecho_lean.symbols[sym] : null;
+      if (tel) {
+        var tlCls = tel.lean === "bullish" ? "bull" : tel.lean === "bearish" ? "bear" : "inside";
+        h += '<div class="te-live">Trade Echo' + (tel.proxy_of ? ' <b>(' + esc(tel.proxy_of + " proxy") + ')</b>' : "") + ": " +
+          '<span class="' + tlCls + '">' + esc(tel.lean || "no directional lean") + "</span>" +
+          (typeof tel.bullish_share === "number" ? " · " + (tel.bullish_share * 100).toFixed(1) + "% bullish" : "") +
+          '<div class="muted">Bullish ' + liveMoney(tel.bullish_prem) + " / bearish " + liveMoney(tel.bearish_prem) +
+          " · calls " + liveMoney(tel.call_prem) + " / puts " + liveMoney(tel.put_prem) + "</div>" +
+          '<div class="muted">' + esc(tel.window || "") + (tel.truncated ? ' · <b class="inside">truncated</b>' : "") +
+          (tel.stale ? " · stale" : "") + "</div></div>";
+      }
       var c = x.cloud_10m;
       if (c) h += '<div>10m clouds: 5/12 <span class="' + esc(c.c512) + '">' + esc(c.c512) + '</span> · 34/50 <span class="' + esc(c.c3450) + '">' + esc(c.c3450) + "</span> · " + esc(c.golden_rule) + "</div>";
-      cells.push(h);
+      cells.push('<div class="live-sym">' + h.replace('<div class="live-sym">', '<div>') + '</div>');
     });
     if (!cells.length) return "";
     var when = d.updated_ist || "";
@@ -820,10 +838,25 @@
       });
       extra += "</div>";
     }
+    var ae = d.tradeecho_lean && d.tradeecho_lean.enabled ? d.tradeecho_lean.algo_edge : null;
+    var algoHTML = "";
+    if (d.tradeecho_lean && d.tradeecho_lean.enabled) {
+      algoHTML = '<div class="live-head te-algo"><b>Trade Echo Algo Edge</b> · latest high-value 0DTE alerts, every 30 min · no sentiment, size only';
+      if (ae && ae.symbols) {
+        ["SPXW", "NDXP"].forEach(function (k) {
+          var v = ae.symbols[k];
+          if (v) algoHTML += " · <b>" + k + "</b> " + esc(String(v.count)) + " alerts: calls " + liveMoney(v.call_prem) + " / puts " + liveMoney(v.put_prem);
+        });
+        if (ae.updated_utc) algoHTML += " · " + esc(istHM(Date.parse(ae.updated_utc))) + " IST";
+        if (ae.truncated) algoHTML += " · truncated (latest 50 market-wide alerts)";
+        if (ae.stale) algoHTML += " · stale";
+      } else algoHTML += " · waiting for first update";
+      algoHTML += "</div>";
+    }
     return extra + '<div class="live-head">Live · updated ' + esc(when) + " (Cloudflare, ~1–2 min delayed Yahoo)" +
       (d.mode === "premarket" ? " · premarket, every 15 min" : "") +
       (d.symbols.SPY && d.symbols.SPY.session && d.today_et && d.symbols.SPY.session !== d.today_et ? " · session " + esc(d.symbols.SPY.session) : "") +
-      '</div><div class="live-grid">' + cells.join("") + "</div>";
+      '</div><div class="live-grid">' + cells.join("") + '</div>' + algoHTML;
   }
   function renderLiveStrip() {
     var html = liveStripHTML();

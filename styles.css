@@ -215,3 +215,5 @@ main{padding:0 14px 30px}
 .mood-cell{border-radius:6px;padding:4px 6px;font-size:11px;text-align:center;background:#1b2a3a}
 .rip-live{margin-top:6px;font-size:12px}
 .rip-live span.chip{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:6px;background:#1b2a3a}
+.live-strip .te-live{margin-top:4px;padding-top:4px;border-top:1px solid #1b2a3a}
+.live-strip .te-algo{margin:8px 0 0;font-weight:400}
